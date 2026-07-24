@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Screen Valentine Protocol</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 0;
+            background: #030305;
+            color: #ffb7c5;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #bgCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            pointer-events: none;
+        }
+        .container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            padding: 25px;
+            z-index: 2;
+            text-align: center;
+        }
+        .screen {
+            display: none;
+            background: rgba(22, 27, 34, 0.9);
+            border: 2px solid #30363d;
+            border-radius: 14px;
+            padding: 25px;
+            box-shadow: 0 0 25px rgba(255, 123, 156, 0.2);
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .screen.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        h2 {
+            color: #58a6ff;
+            font-size: 18px;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        p {
+            font-size: 13px;
+            color: #c9d1d9;
+            margin-bottom: 20px;
+        }
+
+        /* Layer 1: Gift Box */
+        .gift-box {
+            width: 70px;
+            height: 70px;
+            background: #ff7b9c;
+            margin: 20px auto;
+            position: relative;
+            cursor: pointer;
+            border-radius: 6px;
+            box-shadow: 0 0 15px #ff7b9c;
+            animation: bounce 2s infinite;
+        }
+        .gift-box::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 27px; width: 16px; height: 100%; background: #ffdfba;
+        }
+        .gift-box::after {
+            content: '';
+            position: absolute;
+            top: 27px; left: 0; width: 100%; height: 16px; background: #ffdfba;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        /* Layer 2: Heart Tree Canvas */
+        #treeCanvas {
+            background: rgba(13, 17, 23, 0.9);
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            display: block;
+            margin: 0 auto 15px auto;
+        }
+
+        /* Layer 3: Letter to Rose */
+        .letter-container {
+            position: relative;
+            width: 100%;
+            height: 120px;
+            background: #161b22;
+            border: 1px dashed #30363d;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        .letter-paper {
+            width: 160px;
+            height: 90px;
+            background: #f0f6fc;
+            color: #1f2428;
+            padding: 8px;
+            font-size: 10px;
+            border-radius: 4px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: all 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+        .rose-bloom {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle, #ff3366 0%, #cc0033 100%);
+            border-radius: 50% 50% 0 50%;
+            transform: scale(0) rotate(-45deg);
+            transition: all 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 20px #ff3366;
+        }
+        .rose-stem {
+            position: absolute;
+            width: 4px;
+            height: 0px;
+            background: #2ea043;
+            bottom: 10px;
+            transition: height 1s ease 0.6s;
+        }
+
+        /* Buttons */
+        .btn {
+            background: #238636;
+            color: #ffffff;
+            border: none;
+            padding: 10px 20px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(35, 134, 54, 0.5);
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #2ea043; }
+        .next-btn {
+            margin-top: 15px;
+            background: #1f6feb;
+            box-shadow: 0 0 10px rgba(31, 111, 235, 0.5);
+        }
+        .next-btn:hover { background: #388bfd; }
+        .success-text {
+            color: #56d364;
+            font-weight: bold;
+            font-size: 14px;
+            margin-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+
+    <div class="container">
+        
+        <!-- SCREEN 1: Gift Box -->
+        <div id="screen1" class="screen active">
+            <h2>Layer 1: Encrypted Gift Box</h2>
+            <p>Click the gift box below to decode the love payload:</p>
+            <div class="gift-box" onclick="openGift()"></div>
+            <div id="giftMsg" class="success-text">🎁 Decrypted: You are my favorite commit! ❤️</div>
+            <br>
+            <button class="btn next-btn" onclick="nextScreen(2)">Next Screen ➔</button>
+        </div>
+
+        <!-- SCREEN 2: Heart Tree -->
+        <div id="screen2" class="screen">
+            <h2>Layer 2: The Heart Tree Logic</h2>
+            <canvas id="treeCanvas" width="260" height="180"></canvas>
+            <br>
+            <button class="btn" onclick="bloomTree()">Bloom Heart Tree</button>
+            <br><br>
+            <button class="btn next-btn" onclick="nextScreen(3)">Next Screen ➔</button>
+        </div>
+
+        <!-- SCREEN 3: Letter to Rose -->
+        <div id="screen3" class="screen">
+            <h2>Layer 3: Letter to Rose Transformation</h2>
+            <p>Watch the love letter morph into a digital glowing rose:</p>
+            <div class="letter-container">
+                <div id="letterPaper" class="letter-paper">
+                    <strong>To My Love,</strong><br>
+                    Bug-free & bright. Forever yours!
+                </div>
+                <div id="roseStem" class="rose-stem"></div>
+                <div id="roseBloom" class="rose-bloom"></div>
+            </div>
+            <button class="btn" onclick="transformToRose()">Transform Letter to Rose 🌹</button>
+            <br><br>
+            <button class="btn next-btn" onclick="nextScreen(4)">Next Screen ➔</button>
+        </div>
+
+        <!-- SCREEN 4: Final Proposal -->
+        <div id="screen4" class="screen">
+            <h2>Layer 4: Final Execution Hook</h2>
+            <p>Ready to merge branches permanently?</p>
+            <button class="btn" style="background: #da3633; box-shadow: 0 0 10px rgba(218, 54, 51, 0.5);" onclick="acceptProposal()">Accept Proposal ❤️</button>
+            <div id="proposalMsg" class="success-text">🎉 MERGE CONFLICT RESOLVED: Forever Together! 🎉</div>
+        </div>
+
+    </div>
+
+    <script>
+        // Screen Navigation Logic
+        function nextScreen(screenNumber) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('screen' + screenNumber).classList.add('active');
+            
+            // If moving to screen 2, initialize tree canvas sizing/drawing if needed
+            if(screenNumber === 2) {
+                drawTree(false);
+            }
+        }
+
+        // Layer 1
+        function openGift() {
+            document.getElementById('giftMsg').style.display = 'block';
+        }
+
+        // Layer 4
+        function acceptProposal() {
+            document.getElementById('proposalMsg').style.display = 'block';
+        }
+
+        // Background Stars Animation
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        function resizeBg() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeBg);
+        resizeBg();
+
+        const stars = [];
+        for (let i = 0; i < 150; i++) {
+            stars.push({
+                x: Math.random() * bgCanvas.width,
+                y: Math.random() * bgCanvas.height,
+                radius: Math.random() * 1.5,
+                alpha: Math.random(),
+                speed: Math.random() * 0.02 + 0.005
+            });
+        }
+        function drawBg() {
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+            bgCtx.fillStyle = '#ffffff';
+            stars.forEach(star => {
+                star.alpha += star.speed;
+                if (star.alpha > 1 || star.alpha < 0) star.speed = -star.speed;
+                bgCtx.globalAlpha = Math.abs(star.alpha);
+                bgCtx.beginPath();
+                bgCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                bgCtx.fill();
+            });
+            requestAnimationFrame(drawBg);
+        }
+        drawBg();
+
+        // Layer 2: Heart Tree
+        const treeCanvas = document.getElementById('treeCanvas');
+        const treeCtx = treeCanvas.getContext('2d');
+        function drawTree(bloom) {
+            treeCtx.clearRect(0, 0, treeCanvas.width, treeCanvas.height);
+            treeCtx.fillStyle = '#8b5a2b';
+            treeCtx.fillRect(115, 120, 30, 50);
+
+            treeCtx.strokeStyle = '#8b5a2b';
+            treeCtx.lineWidth = 4;
+            treeCtx.beginPath();
+            treeCtx.moveTo(130, 120);
+            treeCtx.lineTo(130, 80);
+            treeCtx.lineTo(95, 60);
+            treeCtx.moveTo(130, 80);
+            treeCtx.lineTo(165, 60);
+            treeCtx.stroke();
+
+            if (bloom) {
+                const heartCoords = [
+                    {x: 130, y: 45, size: 20},
+                    {x: 100, y: 55, size: 15},
+                    {x: 160, y: 55, size: 15},
+                    {x: 85, y: 70, size: 12},
+                    {x: 175, y: 70, size: 12},
+                    {x: 120, y: 28, size: 12},
+                    {x: 140, y: 28, size: 12},
+                ];
+                heartCoords.forEach(h => {
+                    drawHeart(treeCtx, h.x, h.y, h.size, '#ff7b9c');
+                });
+            }
+        }
+        function drawHeart(ctx, x, y, size, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            let d = size;
+            ctx.moveTo(x, y + d / 4);
+            ctx.quadraticCurveTo(x, y, x + d / 4, y);
+            ctx.quadraticCurveTo(x + d / 2, y, x + d / 2, y + d / 4);
+            ctx.quadraticCurveTo(x + d / 2, y, x + (d * 3) / 4, y);
+            ctx.quadraticCurveTo(x + d, y, x + d, y + d / 4);
+            ctx.quadraticCurveTo(x + d, y + d / 2, x + (d * 3) / 4, y + (d * 3) / 4);
+            ctx.lineTo(x, y + d);
+            ctx.lineTo(x - (d * 3) / 4, y + (d * 3) / 4);
+            ctx.quadraticCurveTo(x - d, y + d / 2, x - d, y + d / 4);
+            ctx.quadraticCurveTo(x - d, y, x - (d * 3) / 4, y);
+            ctx.quadraticCurveTo(x - d / 2, y, x - d / 2, y + d / 4);
+            ctx.quadraticCurveTo(x - d / 2, y, x, y + d / 4);
+            ctx.closePath();
+            ctx.fill();
+        }
+        function bloomTree() { drawTree(true); }
+
+        // Layer 3: Letter to Rose Animation Logic
+        function transformToRose() {
+            const letter = document.getElementById('letterPaper');
+            const stem = document.getElementById('roseStem');
+            const bloom = document.getElementById('roseBloom');
+
+            letter.style.transform = 'scale(0.1) rotate(360deg)';
+            letter.style.opacity = '0';
+
+            setTimeout(() => {
+                stem.style.height = '50px';
+                setTimeout(() => {
+                    bloom.style.transform = 'scale(1) rotate(0deg)';
+                }, 500);
+            }, 600);
+        }
+    </script>
+</body>
+</html>
